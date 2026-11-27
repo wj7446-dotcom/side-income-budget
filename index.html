@@ -133,7 +133,7 @@
   .hero-delta .down{color:#5D8F7C;font-weight:700}
   .hero-delta .flat{color:var(--muted);font-weight:700}
   .link-btn{font-size:12px;color:var(--accent-deep);text-decoration:underline;text-underline-offset:2px;margin-left:6px}
-  .mini-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+  .mini-row{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:14px}
   .mini{
     background:rgba(255,255,255,.75);border:1px solid var(--line-soft);
     border-radius:14px;padding:9px 10px;display:flex;flex-direction:column;gap:2px;
@@ -236,10 +236,6 @@
     background:#F6F0E7;border-radius:6px;padding:2px 7px;letter-spacing:-.01em;
   }
   .badge .c-dot{width:5px;height:5px;border-radius:50%}
-  .status{font-size:10.5px;font-weight:700;border-radius:6px;padding:2px 7px;letter-spacing:-.01em}
-  .status.cash{color:#3F8A72;background:#E3F2EC}
-  .status.hold{color:#9A7420;background:#FBF0D6}
-  .status.wait{color:#3A6BA0;background:#E4EEF9}
   .row-memo{font-size:11.5px;color:var(--muted);line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
   .row-date{font-size:10.5px;color:#B0A695;letter-spacing:-.01em}
   .row-amount{
@@ -309,12 +305,6 @@
   .cat-btn .c-dot{width:7px;height:7px;border-radius:50%}
   .cat-btn.is-on{color:#fff;border-color:transparent;box-shadow:0 4px 12px rgba(120,95,70,.18)}
   .cat-btn.is-on .c-dot{background:#fff !important;opacity:.85}
-  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#F6F0E7;padding:4px;border-radius:14px}
-  .seg button{
-    padding:9px 4px;border-radius:11px;font-size:12.5px;font-weight:700;color:var(--muted);
-    transition:all .15s ease;letter-spacing:-.02em;
-  }
-  .seg button.is-on{background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(120,100,70,.1)}
   .amount-input{position:relative;display:flex;align-items:center}
   .amount-input input{padding-right:34px !important;text-align:right;font-weight:700;letter-spacing:-.02em}
   .amount-input span{position:absolute;right:14px;font-size:12.5px;color:var(--muted)}
@@ -459,8 +449,7 @@
       <p class="hero-amount num"><span id="heroAmount">0</span><small>원</small></p>
       <p class="hero-delta" id="heroDelta"></p>
       <div class="mini-row">
-        <div class="mini"><span>현금화 완료</span><b class="num" id="miniCash">0원</b></div>
-        <div class="mini"><span>보유·출금대기</span><b class="num" id="miniHold">0원</b></div>
+        <div class="mini"><span>이번 달 기록</span><b class="num" id="miniCount">0건</b></div>
         <div class="mini"><span>누적 전체</span><b class="num" id="miniAll">0원</b></div>
       </div>
     </section>
@@ -545,12 +534,8 @@
         </div>
       </div>
       <div class="field">
-        <span class="label">상태</span>
-        <div class="seg" id="fStatus"></div>
-      </div>
-      <div class="field">
         <label for="fMemo">메모 <small>(선택)</small></label>
-        <textarea id="fMemo" rows="2" maxlength="200" placeholder="예) 11/16 출금 예정"></textarea>
+        <textarea id="fMemo" rows="2" maxlength="200" placeholder="예) 11월 정산 완료"></textarea>
       </div>
       <p class="form-error" id="formError" hidden></p>
       <div class="sheet-actions">
@@ -674,17 +659,14 @@
     { id:'etc',      name:'기타',       color:'#C9C2B6' }
   ];
   var LOCKED_CAT = 'etc';
-  var STATUS = { cash:{name:'현금화 완료'}, hold:{name:'보유중'}, wait:{name:'출금대기'} };
-  var STATUS_ORDER = ['cash','hold','wait'];
   var WEEK = ['일','월','화','수','목','금','토'];
 
-  /* ================= 상태 ================= */
+  /* ================= 앱 상태 ================= */
   var items = [];
   var cats = DEFAULT_CATS.map(function(c){ return { id:c.id, name:c.name, color:c.color }; });
   var filter = { month: monthOf(todayISO()), category:'all', q:'', sort:'new' };
   var editingId = null;
   var formCat = 'sns';
-  var formStatus = 'cash';
   var confirmAction = null;
   var pendingImport = null;
   var paletteOpenFor = null;      // 구분 관리: 색 팔레트 펼친 행
@@ -773,7 +755,6 @@
         category: hasCat ? it.category : LOCKED_CAT,
         title: String(it.title || '').slice(0,80) || '(내용 없음)',
         amount: amount,
-        status: STATUS[it.status] ? it.status : 'cash',
         memo: String(it.memo || '').slice(0,300),
         sample: !!it.sample,
         createdAt: it.createdAt || Date.now()
@@ -804,10 +785,10 @@
   function sampleItems(){
     var t = todayISO();
     return [
-      { id:uid(), date:daysAgoISO(0), category:'sns',      title:'인스타 이벤트 당첨 · 스타벅스 아메리카노', amount:4500,  status:'hold', memo:'예시 기록이에요. 지우고 쓰시면 됩니다.', sample:true, createdAt:Date.now() },
-      { id:uid(), date:daysAgoISO(0), category:'apptech',  title:'토스 만보기 리워드', amount:1280, status:'wait', memo:'예시 기록이에요.', sample:true, createdAt:Date.now()-1000 },
-      { id:uid(), date:daysAgoISO(3), category:'cardtech', title:'카드 포인트 캐시백', amount:12000, status:'cash', memo:'예시 기록이에요.', sample:true, createdAt:Date.now()-2000 },
-      { id:uid(), date:daysAgoISO(6), category:'trial',    title:'쿠팡 체험단 미션', amount:15000, status:'hold', memo:'예시 기록이에요.', sample:true, createdAt:Date.now()-3000 }
+      { id:uid(), date:daysAgoISO(0), category:'sns',      title:'인스타 이벤트 당첨 · 스타벅스 아메리카노', amount:4500,  memo:'예시 기록이에요. 지우고 쓰시면 됩니다.', sample:true, createdAt:Date.now() },
+      { id:uid(), date:daysAgoISO(0), category:'apptech',  title:'토스 만보기 리워드', amount:1280, memo:'예시 기록이에요.', sample:true, createdAt:Date.now()-1000 },
+      { id:uid(), date:daysAgoISO(3), category:'cardtech', title:'카드 포인트 캐시백', amount:12000, memo:'예시 기록이에요.', sample:true, createdAt:Date.now()-2000 },
+      { id:uid(), date:daysAgoISO(6), category:'trial',    title:'쿠팡 체험단 미션', amount:15000, memo:'예시 기록이에요.', sample:true, createdAt:Date.now()-3000 }
     ];
   }
 
@@ -818,13 +799,10 @@
     return s;
   }
   function sumAll(){ var s=0; for (var i=0;i<items.length;i++) s += items[i].amount; return s; }
-  function statusSum(ym, statuses){
-    var s = 0;
-    for (var i=0;i<items.length;i++){
-      if (monthOf(items[i].date) !== ym) continue;
-      if (statuses.indexOf(items[i].status) >= 0) s += items[i].amount;
-    }
-    return s;
+  function countMonth(ym){
+    var n = 0;
+    for (var i=0;i<items.length;i++){ if (monthOf(items[i].date) === ym) n++; }
+    return n;
   }
   function catTotals(ym){
     var map = {}, list = [];
@@ -870,8 +848,7 @@
     var tm = $('btnThisMonth');
     if (tm) tm.addEventListener('click', function(){ filter.month = monthOf(todayISO()); renderAll(); });
 
-    $('miniCash').textContent = won(statusSum(ym, ['cash']));
-    $('miniHold').textContent = won(statusSum(ym, ['hold','wait']));
+    $('miniCount').textContent = countMonth(ym) + '건';
     $('miniAll').textContent = won(sumAll());
   }
 
@@ -975,7 +952,7 @@
       if (monthOf(it.date) !== filter.month) continue;
       if (filter.category !== 'all' && it.category !== filter.category) continue;
       if (q){
-        var hay = (it.title + ' ' + it.memo + ' ' + cat(it.category).name + ' ' + fmt(it.amount) + ' ' + STATUS[it.status].name).toLowerCase();
+        var hay = (it.title + ' ' + it.memo + ' ' + cat(it.category).name + ' ' + fmt(it.amount)).toLowerCase();
         if (hay.indexOf(q) < 0) continue;
       }
       out.push(it);
@@ -1044,7 +1021,6 @@
             '<span class="row-title">' + esc(item.title) + '</span>' +
             '<span class="row-meta">' +
               '<span class="badge"><span class="c-dot" style="background:' + c.color + '"></span>' + esc(c.name) + '</span>' +
-              '<span class="status ' + item.status + '">' + esc(STATUS[item.status].name) + '</span>' +
               (flat ? '<span class="row-date">' + dateHead(item.date) + '</span>' : '') +
             '</span>' +
             (item.memo ? '<span class="row-memo">' + esc(item.memo) + '</span>' : '') +
@@ -1093,14 +1069,6 @@
     }
     $('fCats').innerHTML = html;
   }
-  function renderFormStatus(){
-    var html = '';
-    for (var i=0;i<STATUS_ORDER.length;i++){
-      var s = STATUS_ORDER[i];
-      html += '<button type="button" data-fstatus="' + s + '" class="' + (s === formStatus ? 'is-on' : '') + '">' + STATUS[s].name + '</button>';
-    }
-    $('fStatus').innerHTML = html;
-  }
   function openForm(item){
     editingId = item ? item.id : null;
     $('formTitle').textContent = item ? '기록 수정' : '기록 추가';
@@ -1113,18 +1081,15 @@
       formCat = item.category;
       $('fTitle').value = item.title;
       $('fAmount').value = item.amount ? fmt(item.amount) : '';
-      formStatus = item.status;
       $('fMemo').value = item.memo || '';
     } else {
       $('fDate').value = todayISO();
       if (catIndex(formCat) < 0) formCat = cats[0].id;
       $('fTitle').value = '';
       $('fAmount').value = '';
-      formStatus = 'cash';
       $('fMemo').value = '';
     }
     renderFormCats();
-    renderFormStatus();
     openOverlay($('formOverlay'));
     setTimeout(function(){ if (!item) $('fTitle').focus(); }, 260);
   }
@@ -1150,7 +1115,6 @@
           items[i].category = formCat;
           items[i].title = title;
           items[i].amount = amount;
-          items[i].status = formStatus;
           items[i].memo = $('fMemo').value.trim();
           items[i].sample = false;
           break;
@@ -1162,7 +1126,7 @@
     } else {
       items.push({
         id: uid(), date: date, category: formCat, title: title, amount: amount,
-        status: formStatus, memo: $('fMemo').value.trim(), sample:false, createdAt: Date.now()
+        memo: $('fMemo').value.trim(), sample:false, createdAt: Date.now()
       });
       save(); closeForm();
       filter.month = monthOf(date); filter.category = 'all'; filter.q = ''; $('searchInput').value = '';
@@ -1210,10 +1174,10 @@
       if (a.date !== b.date) return a.date < b.date ? -1 : 1;
       return (a.createdAt || 0) - (b.createdAt || 0);
     });
-    var lines = [['날짜','구분','내용','금액','상태','메모'].join(',')];
+    var lines = [['날짜','구분','내용','금액','메모'].join(',')];
     for (var i=0;i<rows.length;i++){
       var it = rows[i];
-      lines.push([it.date, cat(it.category).name, it.title, it.amount, STATUS[it.status].name, it.memo].map(csvCell).join(','));
+      lines.push([it.date, cat(it.category).name, it.title, it.amount, it.memo].map(csvCell).join(','));
     }
     var csv = '\ufeff' + lines.join('\r\n') + '\r\n';
     download('소연님_부수입가계부_' + todayISO() + '.csv', new Blob([csv], { type:'text/csv;charset=utf-8' }));
@@ -1352,12 +1316,6 @@
       if (!b) return;
       formCat = b.getAttribute('data-fcat');
       renderFormCats();
-    });
-    $('fStatus').addEventListener('click', function(e){
-      var b = e.target.closest('[data-fstatus]');
-      if (!b) return;
-      formStatus = b.getAttribute('data-fstatus');
-      renderFormStatus();
     });
     $('fAmount').addEventListener('input', function(){
       var d = digits(this.value);
