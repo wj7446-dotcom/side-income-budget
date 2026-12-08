@@ -448,6 +448,46 @@
   }
   #toast.show{opacity:1;transform:translate(-50%,0)}
 
+  /* ---------- auto quote status ---------- */
+  .top-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+  .spin{display:inline-block;line-height:1}
+  #btnRefresh.is-busy .spin{animation:spin .9s linear infinite}
+  #btnRefresh.is-busy{color:var(--accent-deep);background:#FDF3EA;border-color:#F0DCCB}
+  @keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+  @keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
+  .mkt-line{
+    display:flex;align-items:center;gap:6px;margin-top:7px;font-size:10.5px;
+    color:var(--muted);letter-spacing:-.01em;min-width:0;
+  }
+  .mkt-dot{width:6px;height:6px;flex:0 0 6px;border-radius:999px;background:#CFC5B6}
+  .mkt-line.is-ok .mkt-dot{background:#5FA47C}
+  .mkt-line.is-fail .mkt-dot{background:#DC9268}
+  .mkt-line.is-load .mkt-dot{background:var(--accent);animation:pulse 1s ease-in-out infinite}
+  .mkt-txt{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mkt-btn{
+    flex:0 0 auto;font-size:10.5px;font-weight:800;color:var(--accent-deep);
+    background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 9px;
+    white-space:nowrap;box-shadow:var(--shadow-sm);
+  }
+  .mkt-btn:active{transform:scale(.95)}
+  .mkt-btn:disabled{opacity:.55}
+  .fx-tag{
+    font-size:9.5px;font-weight:800;color:#6E7F72;background:#EFF3EE;
+    border-radius:999px;padding:1px 6px;vertical-align:1px;letter-spacing:0;
+  }
+  .fx-tag.is-auto{color:#4F8365;background:#E9F2EB}
+  .switch{
+    width:42px;height:24px;flex:0 0 42px;border-radius:999px;background:#E3D8C8;
+    position:relative;transition:background .18s ease;
+  }
+  .switch::after{
+    content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:999px;
+    background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18);transition:transform .18s ease;
+  }
+  .switch.is-on{background:var(--accent)}
+  .switch.is-on::after{transform:translateX(18px)}
+  .set-fx-live{font-size:11px;color:var(--muted);font-weight:500;letter-spacing:-.01em}
+
   @media (min-width:900px){
     .wrap{grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:22px;padding:24px 24px 60px;align-items:start}
     .col-left{position:sticky;top:82px}
@@ -473,7 +513,10 @@
       <small>향후10년 · 미국주식 10종목</small>
     </div>
   </div>
-  <button class="icon-btn" id="btnSettings" aria-label="설정과 백업" title="설정·백업">⚙</button>
+  <div class="top-actions">
+    <button class="icon-btn" id="btnRefresh" aria-label="시세 새로고침" title="시세 새로고침"><span class="spin">↻</span></button>
+    <button class="icon-btn" id="btnSettings" aria-label="설정과 백업" title="설정·백업">⚙</button>
+  </div>
 </header>
 
 <main class="wrap">
@@ -497,7 +540,12 @@
         <div class="mini"><span>보유 종목</span><b class="num" id="miniHeld">0종목</b></div>
         <div class="mini"><span>이익 종목</span><b class="num" id="miniWin">0종목</b></div>
       </div>
-      <p class="fx-note">기준 환율 <b class="num" id="fxNote">₩1,380</b> / $1 · <button type="button" id="btnFxEdit">환율 바꾸기</button></p>
+      <p class="fx-note">기준 환율 <b class="num" id="fxNote">₩1,380</b> / $1 <span class="fx-tag" id="fxTag">자동</span> · <button type="button" id="btnFxEdit">환율 바꾸기</button></p>
+      <div class="mkt-line" id="mktLine">
+        <span class="mkt-dot"></span>
+        <span class="mkt-txt" id="mktTxt">시세를 불러오는 중…</span>
+        <button type="button" class="mkt-btn" id="btnRefresh2">↻ 새로고침</button>
+      </div>
     </section>
 
     <section class="card">
@@ -646,6 +694,20 @@
       </div>
     </div>
 
+    <p class="set-title">자동 시세</p>
+    <button type="button" class="btn-line" id="btnAutoToggle">
+      <span>페이지 열 때 현재가 자동 불러오기<small id="autoStatNote">미국장 현재가를 자동으로 채워요</small></span>
+      <span class="switch is-on" id="autoSwitch" aria-hidden="true"></span>
+    </button>
+    <div class="field" style="margin-top:6px">
+      <span class="label">환율 적용</span>
+      <div class="seg" id="fxModeSeg" role="group" aria-label="환율 적용 방식">
+        <button type="button" data-fxmode="auto" class="is-on">자동(실시간)</button>
+        <button type="button" data-fxmode="manual">직접 입력</button>
+      </div>
+      <small class="set-fx-live" id="setFxLive">아직 불러온 환율이 없어요</small>
+    </div>
+
     <p class="set-title">종목 관리 <small style="font-weight:500;color:var(--muted)">이름·티커·현재가를 고칠 수 있어요</small></p>
     <div class="mgr-rows" id="mgrRows"></div>
     <div class="cat-add">
@@ -716,9 +778,10 @@
   ];
 
   var state = {
-    settings: { fx: DEFAULT_FX, view: 'usd' },
+    settings: { fx: DEFAULT_FX, view: 'usd', autoPrice: true, fxMode: 'auto' },
     stocks: [],
-    trades: []
+    trades: [],
+    live: { fx: 0, fxAt: 0, pricesAt: 0, err: '' }
   };
   var ui = { chart:'weight', recFilter:'all', openStock:null };
 
@@ -786,11 +849,23 @@
   function save(){
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify({
-        app:'soyeon-stock-journal', version:1,
-        settings: state.settings, stocks: state.stocks, trades: state.trades,
+        app:'soyeon-stock-journal', version:2,
+        settings: state.settings, stocks: state.stocks, trades: state.trades, live: state.live,
         savedAt: new Date().toISOString()
       }));
     } catch(e){ toast('저장 공간이 부족해 저장하지 못했어요'); }
+  }
+
+  function normalizeLive(l){
+    var o = { fx: 0, fxAt: 0, pricesAt: 0, err: '' };
+    if (l && typeof l === 'object'){
+      var fx = parseNum(l.fx);
+      if (fx > 0) o.fx = Math.round(fx * 100) / 100;
+      o.fxAt = Number(l.fxAt) || 0;
+      o.pricesAt = Number(l.pricesAt) || 0;
+      o.err = String(l.err || '').slice(0, 40);
+    }
+    return o;
   }
 
   function normalizeStocks(list){
@@ -844,7 +919,8 @@
   }
 
   function defaultState(){
-    state.settings = { fx: DEFAULT_FX, view: 'usd' };
+    state.settings = { fx: DEFAULT_FX, view: 'usd', autoPrice: true, fxMode: 'auto' };
+    state.live = { fx: 0, fxAt: 0, pricesAt: 0, err: '' };
     state.stocks = DEFAULT_STOCKS.map(function(s, i){
       return { id:'st_'+(i+1), name:s.name, ticker:s.ticker, market:s.market, price:s.price, color:PALETTE[i % PALETTE.length] };
     });
@@ -861,6 +937,9 @@
       var fxs = parseNum(data && data.settings && data.settings.fx);
       state.settings.fx = fxs > 0 ? fxs : DEFAULT_FX;
       state.settings.view = (data && data.settings && data.settings.view === 'krw') ? 'krw' : 'usd';
+      state.settings.autoPrice = !(data && data.settings && data.settings.autoPrice === false);
+      state.settings.fxMode = (data && data.settings && data.settings.fxMode === 'manual') ? 'manual' : 'auto';
+      state.live = normalizeLive(data && data.live);
       var stocks = normalizeStocks(data && data.stocks);
       if (!stocks.length){ defaultState(); save(); return; }
       state.stocks = stocks;
@@ -930,13 +1009,20 @@
 
   var cur = null; // 마지막 계산 결과
 
+  /* 원화 환산에 쓰는 환율: 자동(실시간) 우선, 없거나 직접 입력 모드면 기본 환율 */
+  function effFx(){
+    var lf = state.live ? Number(state.live.fx) : 0;
+    if (state.settings.fxMode !== 'manual' && lf > 0) return lf;
+    return Number(state.settings.fx) || DEFAULT_FX;
+  }
+
   /* ================= 렌더: 요약 ================= */
   function money(v, krwMode, digits){
-    if (krwMode) return krw(Math.round(v * (state.settings.fx || DEFAULT_FX)));
+    if (krwMode) return krw(Math.round(v * effFx()));
     return usd(v, digits == null ? 2 : digits);
   }
   function moneySigned(v, krwMode, digits){
-    if (krwMode) return signedKrw(v * (state.settings.fx || DEFAULT_FX));
+    if (krwMode) return signedKrw(v * effFx());
     return signedUsd(usdRound(v, digits));
   }
   function usdRound(n, digits){ return Math.round((Number(n)||0)*100)/100; }
@@ -956,7 +1042,7 @@
     $('miniBuy').textContent = money(t.buyTotal, krwMode);
     $('miniHeld').textContent = t.held + '종목';
     $('miniWin').textContent = t.win + '종목';
-    $('fxNote').textContent = '₩' + groupInt(String(Math.round(state.settings.fx || DEFAULT_FX)));
+    $('fxNote').textContent = '₩' + groupInt(String(Math.round(effFx())));
     var seg = $('curSeg');
     var btns = seg.querySelectorAll('button');
     for (var i=0;i<btns.length;i++) btns[i].classList.toggle('is-on', btns[i].getAttribute('data-cur') === state.settings.view);
@@ -993,7 +1079,7 @@
     h +=   '<div class="price-row">';
     h +=     '<span class="price-label">현재가</span>';
     h +=     '<div class="price-box"><span>$</span><input type="text" inputmode="decimal" data-role="price" value="' + esc(String(s.price)) + '" aria-label="' + esc(s.name) + ' 현재가(달러)"></div>';
-    h +=     '<span class="price-hint" data-role="krwprice">' + krw(Math.round(s.price * (state.settings.fx||DEFAULT_FX))) + '</span>';
+    h +=     '<span class="price-hint" data-role="krwprice">' + krw(Math.round(s.price * effFx())) + '</span>';
     h +=   '</div>';
     if (held){
       h +=   '<div class="stock-stats">';
@@ -1037,7 +1123,7 @@
       h +=   '<span class="trade-side ' + (buy ? 'buy' : 'sell') + '">' + (buy ? '매수' : '매도') + '</span>';
       h +=   '<div class="trade-main">';
       h +=     '<span class="trade-line">' + esc(t2.date.replace(/-/g,'.')) + ' · <em>' + tag + '</em> ' + usd(t2.price) + ' × ' + qtyLabel(t2.qty) + '주</span>';
-      h +=     '<span class="trade-meta">' + (buy ? '매수금 ' : '매도금 ') + usd(usdRound(amt)) + ' · ' + krw(Math.round(amt * (t2.fx || state.settings.fx))) + (t2.memo ? ' · ' + esc(t2.memo) : '') + '</span>';
+      h +=     '<span class="trade-meta">' + (buy ? '매수금 ' : '매도금 ') + usd(usdRound(amt)) + ' · ' + krw(Math.round(amt * (t2.fx || effFx()))) + (t2.memo ? ' · ' + esc(t2.memo) : '') + '</span>';
       h +=   '</div>';
       h +=   '<div class="trade-tools">';
       h +=     '<button type="button" class="tool" data-act="edit" data-trade="' + esc(t2.id) + '" aria-label="수정">✎</button>';
@@ -1201,7 +1287,7 @@
            +   '<span class="rec-title">' + esc(st ? st.name : '(삭제된 종목)') + '<span class="tk">' + esc(st ? st.ticker : '') + '</span></span>'
            +   '<span class="rec-meta">' + usd(t.price) + ' × ' + qtyLabel(t.qty) + '주' + (t.memo ? ' · ' + esc(t.memo) : '') + '</span>'
            + '</span>'
-           + '<span class="rec-amount num">' + usd(usdRound(amt)) + '<em>' + krw(Math.round(amt * (t.fx || state.settings.fx))) + '</em></span>'
+           + '<span class="rec-amount num">' + usd(usdRound(amt)) + '<em>' + krw(Math.round(amt * (t.fx || effFx()))) + '</em></span>'
            + '</button>';
     }
     $('recList').innerHTML = html;
@@ -1291,7 +1377,7 @@
 
   function updatePreview(){
     var amt = parseNum($('fPrice').value) * parseNum($('fQty').value);
-    var fx = parseNum($('fFx').value) || state.settings.fx || DEFAULT_FX;
+    var fx = parseNum($('fFx').value) || effFx();
     $('pvAmount').textContent = usd(usdRound(amt));
     $('pvKrw').textContent = krw(Math.round(amt * fx));
   }
@@ -1309,7 +1395,7 @@
       $('fDate').value = t.date;
       $('fPrice').value = String(t.price);
       $('fQty').value = String(t.qty);
-      $('fFx').value = String(t.fx || state.settings.fx);
+      $('fFx').value = String(t.fx || effFx());
       $('fMemo').value = t.memo || '';
       $('btnTradeDelete').hidden = false;
     } else {
@@ -1318,7 +1404,7 @@
       $('fDate').value = todayISO();
       $('fPrice').value = '';
       $('fQty').value = '';
-      $('fFx').value = String(state.settings.fx || DEFAULT_FX);
+      $('fFx').value = String(effFx());
       $('fMemo').value = '';
       $('btnTradeDelete').hidden = true;
       var st = opts.stockId ? stockById(opts.stockId) : null;
@@ -1349,7 +1435,7 @@
     var date = $('fDate').value;
     var price = round2(parseNum($('fPrice').value));
     var qty = round2(parseNum($('fQty').value));
-    var fx = parseNum($('fFx').value) || state.settings.fx || DEFAULT_FX;
+    var fx = parseNum($('fFx').value) || effFx();
     var memo = $('fMemo').value.trim().slice(0,120);
 
     if (!stockId){ showFormError('종목을 골라 주세요.'); return; }
@@ -1429,7 +1515,10 @@
     save();
   });
   $('stockList').addEventListener('blur', function(e){
-    if (e.target.closest && e.target.closest('[data-role="price"]')) save();
+    if (e.target.closest && e.target.closest('[data-role="price"]')){
+      save();
+      if (pendingRender){ pendingRender = false; render(); }
+    }
   }, true);
 
   function updateCardNumbers(card, st){
@@ -1445,7 +1534,7 @@
     var pnlEl = q('pnl');
     pnlEl.textContent = held ? (signedUsd(usdRound(r.pnl)) + ' (' + pct(r.rate) + ')') : '—';
     pnlEl.className = 'num ' + (held ? tone(r.pnl) : 'flat');
-    q('krwprice').textContent = krw(Math.round(st.price * (state.settings.fx || DEFAULT_FX)));
+    q('krwprice').textContent = krw(Math.round(st.price * effFx()));
     card.classList.toggle('is-held', held);
   }
 
@@ -1512,6 +1601,7 @@
     $('setStocks').textContent = state.stocks.length + '종목';
     $('setQty').textContent = qtyLabel(cur.tot.qty) + '주';
     $('setFx').value = String(state.settings.fx || DEFAULT_FX);
+    renderAutoSettings();
     var rows = '';
     for (var i=0;i<state.stocks.length;i++){
       var s = state.stocks[i];
@@ -1538,7 +1628,12 @@
 
   $('setFx').addEventListener('change', function(){
     var v = parseNum(this.value);
-    if (v > 0){ state.settings.fx = Math.round(v); save(); render(); toast('기본 환율을 ₩' + groupInt(String(state.settings.fx)) + '으로 저장했어요'); }
+    if (v > 0){
+      state.settings.fx = Math.round(v);
+      state.settings.fxMode = 'manual';
+      save(); render(); renderSettings();
+      toast('고정 환율 ₩' + groupInt(String(state.settings.fx)) + '을 써요 · 실시간은 ‘자동’을 누르세요');
+    }
     else { this.value = String(state.settings.fx); }
   });
 
@@ -1629,6 +1724,8 @@
           var fxs = parseNum(data && data.settings && data.settings.fx);
           state.settings.fx = fxs > 0 ? fxs : DEFAULT_FX;
           state.settings.view = (data && data.settings && data.settings.view === 'krw') ? 'krw' : 'usd';
+          state.settings.autoPrice = !(data && data.settings && data.settings.autoPrice === false);
+          state.settings.fxMode = (data && data.settings && data.settings.fxMode === 'manual') ? 'manual' : 'auto';
           state.trades = normalizeTrades(data && data.trades, state.stocks);
           save(); render(); renderSettings();
           closeOverlay('settingsOverlay');
@@ -1676,6 +1773,275 @@
     });
   });
 
+  /* ================= 자동 시세 · 환율 ================= */
+  /* API 키 없이 브라우저 fetch(CORS)로 바로 받을 수 있는 곳만 씀
+     - 시세 1순위 CNBC 공개 시세, 2순위 TradingView 스캐너(text/plain POST)
+     - 환율 1순위 open.er-api.com, 2순위 frankfurter.dev, 3순위 exchangerate-api v4
+     모두 실패하면 저장된 현재가를 그대로 두고 배지만 표시한다. */
+  var MARKET_TIMEOUT = 9000;
+  var refreshState = { status: 'idle' };
+  var fetching = false;
+  var pendingRender = false;
+
+  function fetchJson(url, opts, timeoutMs){
+    return new Promise(function(resolve, reject){
+      var ctrl = null;
+      try { ctrl = new AbortController(); } catch(e){ ctrl = null; }
+      var settled = false;
+      var timer = setTimeout(function(){
+        if (settled) return; settled = true;
+        if (ctrl) { try { ctrl.abort(); } catch(e){} }
+        reject(new Error('timeout'));
+      }, timeoutMs || MARKET_TIMEOUT);
+      var o = { cache: 'no-store', mode: 'cors' };
+      if (opts) for (var k in opts) if (Object.prototype.hasOwnProperty.call(opts, k)) o[k] = opts[k];
+      if (ctrl && !o.signal) o.signal = ctrl.signal;
+      fetch(url, o).then(function(res){
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      }).then(function(json){
+        if (settled) return; settled = true; clearTimeout(timer); resolve(json);
+      }, function(err){
+        if (settled) return; settled = true; clearTimeout(timer); reject(err);
+      });
+    });
+  }
+
+  function tickersOf(){
+    var out = [];
+    for (var i=0;i<state.stocks.length;i++){
+      var t = String(state.stocks[i].ticker || '').trim().toUpperCase();
+      if (t && out.indexOf(t) < 0) out.push(t);
+    }
+    return out;
+  }
+
+  function chunkList(list, n){
+    var out = [];
+    for (var i=0;i<list.length;i+=n) out.push(list.slice(i, i+n));
+    return out;
+  }
+
+  function quotesCNBC(tickers){
+    var batches = chunkList(tickers, 20);
+    var out = {};
+    var jobs = [];
+    for (var b=0;b<batches.length;b++){
+      (function(batch){
+        var url = 'https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol'
+          + '?symbols=' + batch.map(function(t){ return encodeURIComponent(t); }).join('%7C')
+          + '&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json&events=1';
+        jobs.push(fetchJson(url, null, MARKET_TIMEOUT).then(function(j){
+          var list = j && j.FormattedQuoteResult && j.FormattedQuoteResult.FormattedQuote;
+          if (!Array.isArray(list)) return;
+          for (var i=0;i<list.length;i++){
+            var q = list[i] || {};
+            var sym = String(q.symbol || '').toUpperCase();
+            var p = parseNum(String(q.last == null ? '' : q.last).replace(/,/g, ''));
+            if (!sym || !(p > 0)) continue;
+            out[sym] = p;
+          }
+        }, function(){}));
+      })(batches[b]);
+    }
+    return Promise.all(jobs).then(function(){
+      if (!Object.keys(out).length) throw new Error('cnbc empty');
+      return out;
+    });
+  }
+
+  function quotesTV(tickers){
+    var list = [];
+    for (var i=0;i<tickers.length;i++){
+      list.push('NASDAQ:' + tickers[i], 'NYSE:' + tickers[i], 'AMEX:' + tickers[i]);
+    }
+    var body = JSON.stringify({ symbols: { tickers: list }, columns: ['close', 'change'] });
+    return fetchJson('https://scanner.tradingview.com/america/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: body
+    }, MARKET_TIMEOUT).then(function(j){
+      var rows = (j && j.data) || [];
+      var out = {};
+      for (var r=0;r<rows.length;r++){
+        var sym = String(rows[r].s || '').split(':').pop().toUpperCase();
+        var p = Number(rows[r].d && rows[r].d[0]);
+        if (sym && isFinite(p) && p > 0) out[sym] = round2(p);
+      }
+      if (!Object.keys(out).length) throw new Error('tv empty');
+      return out;
+    });
+  }
+
+  function fxErApi(){
+    return fetchJson('https://open.er-api.com/v6/latest/USD', null, MARKET_TIMEOUT).then(function(j){
+      var v = Number(j && j.rates && j.rates.KRW);
+      if (!(v > 0)) throw new Error('fx empty');
+      return v;
+    });
+  }
+  function fxFrnk(){
+    return fetchJson('https://api.frankfurter.dev/v1/latest?base=USD&symbols=KRW', null, MARKET_TIMEOUT).then(function(j){
+      var v = Number(j && j.rates && j.rates.KRW);
+      if (!(v > 0)) throw new Error('fx empty');
+      return v;
+    });
+  }
+  function fxExRate(){
+    return fetchJson('https://api.exchangerate-api.com/v4/latest/USD', null, MARKET_TIMEOUT).then(function(j){
+      var v = Number(j && j.rates && j.rates.KRW);
+      if (!(v > 0)) throw new Error('fx empty');
+      return v;
+    });
+  }
+
+  function firstOk(tasks){
+    return new Promise(function(resolve, reject){
+      var i = 0, lastErr = null;
+      function next(){
+        if (i >= tasks.length){ reject(lastErr || new Error('all failed')); return; }
+        var fn = tasks[i++];
+        var p;
+        try { p = fn(); } catch(e){ lastErr = e; next(); return; }
+        p.then(resolve, function(e){ lastErr = e; next(); });
+      }
+      next();
+    });
+  }
+
+  function priceInputFocused(){
+    var a = document.activeElement;
+    return !!(a && a.closest && a.closest('[data-role="price"]'));
+  }
+
+  function clockLabel(ts){
+    var d = new Date(ts), now = new Date();
+    var hm = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    if (d.toDateString() === now.toDateString()) return hm;
+    return (d.getMonth() + 1) + '.' + d.getDate() + ' ' + hm;
+  }
+
+  function renderMktLine(){
+    var line = $('mktLine');
+    if (!line) return;
+    var txt = $('mktTxt');
+    var at = Number(state.live && state.live.pricesAt) || 0;
+    var stt = refreshState.status;
+    line.className = 'mkt-line';
+    if (stt === 'loading'){
+      line.className = 'mkt-line is-load';
+      if (txt) txt.textContent = '현재가·환율 불러오는 중…';
+    } else if (stt === 'fail'){
+      line.className = 'mkt-line is-fail';
+      if (txt) txt.textContent = at
+        ? '시세 연결 실패 · 저장된 현재가 유지 (마지막 ' + clockLabel(at) + ')'
+        : '시세 연결 실패 · 저장된 현재가로 계산해요';
+    } else if (at){
+      line.className = 'mkt-line is-ok';
+      if (txt) txt.textContent = '마지막 시세 업데이트 ' + clockLabel(at);
+    } else if (txt){
+      txt.textContent = '아직 시세를 불러오지 않았어요';
+    }
+    var autoFx = state.settings.fxMode !== 'manual' && state.live && state.live.fx > 0;
+    var noLiveFx = state.settings.fxMode !== 'manual' && !(state.live && state.live.fx > 0);
+    var tag = $('fxTag');
+    if (tag){
+      tag.textContent = state.settings.fxMode === 'manual' ? '직접' : (autoFx ? '자동' : '기본');
+      tag.className = 'fx-tag' + (autoFx ? ' is-auto' : '');
+    }
+    var btn = $('btnRefresh');
+    if (btn) btn.classList.toggle('is-busy', fetching);
+    var btn2 = $('btnRefresh2');
+    if (btn2) btn2.disabled = fetching;
+  }
+
+  function refreshMarket(opts){
+    opts = opts || {};
+    if (fetching) return Promise.resolve(0);
+    var tickers = tickersOf();
+    if (!tickers.length) return Promise.resolve(0);
+    fetching = true;
+    refreshState.status = 'loading';
+    renderMktLine();
+    var wantFx = state.settings.fxMode !== 'manual';
+    var qP = firstOk([function(){ return quotesCNBC(tickers); }, function(){ return quotesTV(tickers); }]);
+    var fP = wantFx ? firstOk([fxErApi, fxFrnk, fxExRate]) : Promise.resolve(0);
+    var gotQ = null, gotFx = 0;
+    return Promise.all([
+      qP.then(function(v){ gotQ = v; }, function(){ gotQ = null; }),
+      fP.then(function(v){ gotFx = Number(v) || 0; }, function(){ gotFx = 0; })
+    ]).then(function(){
+      var now = Date.now();
+      var updated = 0;
+      if (gotQ){
+        for (var i=0;i<state.stocks.length;i++){
+          var s = state.stocks[i];
+          var tk = String(s.ticker || '').trim().toUpperCase();
+          if (gotQ[tk] > 0){ s.price = round2(gotQ[tk]); updated++; }
+        }
+        state.live.pricesAt = now;
+        state.live.err = '';
+      } else {
+        state.live.err = 'quotes';
+      }
+      if (gotFx > 0){
+        state.live.fx = Math.round(gotFx * 100) / 100;
+        state.live.fxAt = now;
+      }
+      fetching = false;
+      refreshState.status = gotQ ? 'ok' : 'fail';
+      save();
+      if (updated || gotFx > 0){
+        if (priceInputFocused()) pendingRender = true;
+        else render();
+      }
+      renderMktLine();
+      if (!opts.silent){
+        if (gotQ && gotFx > 0) toast('현재가 ' + updated + '종목 · 환율 갱신 완료');
+        else if (gotQ) toast('현재가 ' + updated + '종목 갱신 완료');
+        else if (gotFx > 0) toast('환율만 갱신했어요 · 현재가는 저장된 값');
+        else toast('시세를 못 받았어요 · 저장된 현재가로 계산해요');
+      }
+      return updated;
+    });
+  }
+
+  function renderAutoSettings(){
+    var sw = $('autoSwitch');
+    if (sw) sw.classList.toggle('is-on', !!state.settings.autoPrice);
+    var note = $('autoStatNote');
+    if (note) note.textContent = state.settings.autoPrice
+      ? '미국장 현재가를 자동으로 채워요'
+      : '자동 불러오기를 껐어요 · ↻ 새로고침은 계속 쓸 수 있어요';
+    var seg = $('fxModeSeg');
+    if (seg){
+      var bs = seg.querySelectorAll('[data-fxmode]');
+      for (var i=0;i<bs.length;i++) bs[i].classList.toggle('is-on', bs[i].getAttribute('data-fxmode') === state.settings.fxMode);
+    }
+    var setFxNow = $('setFxLive');
+    if (setFxNow) setFxNow.textContent = state.live && state.live.fx > 0
+      ? ('불러온 환율 ₩' + groupInt(String(Math.round(state.live.fx))) + ' (마지막 ' + clockLabel(state.live.fxAt || state.live.pricesAt || Date.now()) + ')')
+      : '아직 불러온 환율이 없어요';
+  }
+
+  $('btnRefresh').addEventListener('click', function(){ refreshMarket({}); });
+  $('btnRefresh2').addEventListener('click', function(){ refreshMarket({}); });
+  $('btnAutoToggle').addEventListener('click', function(){
+    state.settings.autoPrice = !state.settings.autoPrice;
+    save(); renderAutoSettings();
+    toast(state.settings.autoPrice ? '페이지를 열 때 시세를 자동으로 불러와요' : '자동 불러오기를 껐어요');
+  });
+  $('fxModeSeg').addEventListener('click', function(e){
+    var b = e.target.closest('[data-fxmode]');
+    if (!b) return;
+    var m = b.getAttribute('data-fxmode');
+    if (m === state.settings.fxMode) return;
+    state.settings.fxMode = m;
+    save(); renderAutoSettings(); render();
+    if (m === 'auto' && !(state.live && state.live.fx > 0)) refreshMarket({ silent: true });
+    toast(m === 'auto' ? '환율을 실시간 값으로 써요' : '직접 입력한 환율을 써요');
+  });
+
   /* ================= 기타 버튼 ================= */
   $('btnAdd').addEventListener('click', function(){ openTradeSheet({}); });
   $('btnBannerAdd').addEventListener('click', function(){ openTradeSheet({}); });
@@ -1683,6 +2049,8 @@
   /* ================= 시작 ================= */
   load();
   render();
+  renderMktLine();
+  if (state.settings.autoPrice) refreshMarket({ silent: true });
 })();
 </script>
 </body>
