@@ -1,0 +1,14 @@
+{
+  "name": "소연님 분할매수 일지",
+  "short_name": "분할매수 일지",
+  "start_url": "./stock.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF6EF",
+  "theme_color": "#FAF6EF",
+  "lang": "ko",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
